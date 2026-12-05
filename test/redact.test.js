@@ -3388,3 +3388,41 @@ test('pulumiAccessToken honours pattern filters and labels', () => {
   assert.equal(redact(token, { labels: { pulumiAccessToken: '[PULUMI]' } }), '[PULUMI]');
   assert.equal(redact(token, { only: ['email'] }), token);
 });
+
+// --- Issue #142: Atlassian Cloud API tokens (ATATT3...) ---
+// The body is built at runtime so no token-shaped literal is committed.
+const atlassianToken = (body = 'a'.repeat(186)) => `ATATT3${body}`;
+test('redacts an Atlassian Cloud API token', () => {
+  const token = atlassianToken();
+  assert.equal(redact(token), '[TOKEN]');
+  assert.equal(redact(`Basic ${token}`), 'Basic [TOKEN]');
+  assert.equal(redact(`ATLASSIAN_API_TOKEN=${token}`), 'ATLASSIAN_API_TOKEN=[TOKEN]');
+  const found = findSensitive(`key ${token}`);
+  assert.ok(found.some((f) => f.type === 'atlassianApiToken' && f.value === token));
+});
+test('a body ending in = or - is consumed whole', () => {
+  for (const tail of ['=', '-', '_']) {
+    const token = atlassianToken('a'.repeat(185) + tail);
+    assert.equal(redact(token), '[TOKEN]');
+    assert.ok(findSensitive(token).some((f) => f.type === 'atlassianApiToken'));
+  }
+});
+test('Atlassian near misses stay untouched', () => {
+  for (const text of [
+    'ATATT3',
+    'ATATT3-example',
+    atlassianToken('a'.repeat(185)),
+    atlassianToken('a'.repeat(187)),
+    `atatt3${'a'.repeat(186)}`,
+    `x${atlassianToken()}`,
+  ]) {
+    assert.equal(redact(text), text);
+    assert.deepEqual(findSensitive(text, { only: ['atlassianApiToken'] }), []);
+  }
+});
+test('atlassianApiToken honours pattern filters and labels', () => {
+  const token = atlassianToken();
+  assert.equal(redact(token, { except: ['atlassianApiToken'] }), token);
+  assert.equal(redact(token, { only: ['atlassianApiToken'] }), '[TOKEN]');
+  assert.equal(redact(token, { labels: { atlassianApiToken: '[ATLASSIAN]' } }), '[ATLASSIAN]');
+});

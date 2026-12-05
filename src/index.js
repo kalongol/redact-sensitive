@@ -891,6 +891,16 @@ const PATTERNS = [
     regex: /\bpul-[0-9a-f]{40}\b/g,
   },
   {
+    name: 'atlassianApiToken',
+    label: '[TOKEN]',
+    // Atlassian Cloud API tokens (Jira, Confluence, Bitbucket Cloud): the
+    // literal `ATATT3` prefix followed by exactly 186 characters from
+    // `[A-Za-z0-9_-=]` (#142). `=` is part of the body, so plain word
+    // boundaries would mis-handle a trailing `=`; lookarounds keep both sides
+    // exact instead.
+    regex: /(?<![A-Za-z0-9_-])ATATT3[A-Za-z0-9_\-=]{186}(?![A-Za-z0-9_\-=])/g,
+  },
+  {
     name: 'genericApiKey',
     label: '[API_KEY]',
     // The value class includes '+' and '=' because real secret values are
